@@ -1,14 +1,17 @@
-package protocol
+package character
 
 import (
 	"encoding/binary"
 	"testing"
+
+	"olafgo/internal/codec"
+	"olafgo/internal/protocol"
 )
 
 // 模擬冒險家創角 43 bytes（與使用者 log 長度一致：名稱 6 字元 ASCII）。
 func TestParseCreateChar_Adventurer43(t *testing.T) {
-	var w Writer
-	w.WriteU16(RecvCreateChar)
+	var w codec.Writer
+	w.WriteU16(protocol.RecvCreateChar)
 	if err := w.WriteMapleAsciiString("abcdef"); err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +30,7 @@ func TestParseCreateChar_Adventurer43(t *testing.T) {
 	if len(raw) != 43 {
 		t.Fatalf("test payload len %d want 43", len(raw))
 	}
-	d, err := ParseCreateChar(raw)
+	d, err := Parse(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +41,7 @@ func TestParseCreateChar_Adventurer43(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if binary.LittleEndian.Uint16(out[:2]) != SendAddNewCharEntry {
+	if binary.LittleEndian.Uint16(out[:2]) != protocol.SendAddNewCharEntry {
 		t.Fatalf("opcode %x", out[:2])
 	}
 	if out[2] != 0 {

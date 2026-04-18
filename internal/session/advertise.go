@@ -24,5 +24,5 @@ func SetChannelAdvertise(host string, port int) {
 	}
 }
 
-func channelAdvertiseIP() [4]byte { return channelAdvertise.IP }
-func channelAdvertisePort() int { return channelAdvertise.Port }
+func channelAdvertiseIP() [4]byte   { return channelAdvertise.IP }
+func channelAdvertisePort() int     { return channelAdvertise.Port }

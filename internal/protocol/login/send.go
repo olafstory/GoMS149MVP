@@ -1,9 +1,12 @@
-package protocol
+package login
 
 import (
 	"math/rand"
 	"strconv"
 	"time"
+
+	"olafgo/internal/codec"
+	"olafgo/internal/protocol"
 )
 
 // LoginAuth 對應 LoginPacket.getLoginAUTH()。
@@ -13,8 +16,8 @@ func LoginAuth() ([]byte, error) {
 	now := time.Now()
 	date := now.Year()*100000000 + int(now.Month())*1000000 + now.Day()*10000 + now.Hour()*100 + now.Minute()
 
-	var w Writer
-	w.WriteU16(SendLoginAuth)
+	var w codec.Writer
+	w.WriteU16(protocol.SendLoginAuth)
 	if err := w.WriteMapleAsciiString(pick); err != nil {
 		return nil, err
 	}
@@ -24,8 +27,8 @@ func LoginAuth() ([]byte, error) {
 
 // AuthSuccess 對應 LoginPacket.getAuthSuccessRequest（無資料庫：假帳號）。
 func AuthSuccess(accountName string, accID int32, gender byte, gm bool) ([]byte, error) {
-	var w Writer
-	w.WriteU16(SendLoginStatus)
+	var w codec.Writer
+	w.WriteU16(protocol.SendLoginStatus)
 	w.WriteU8(0)
 	w.WriteI32(accID)
 	w.WriteU8(gender)
@@ -51,8 +54,8 @@ func AuthSuccess(accountName string, accID int32, gender byte, gm bool) ([]byte,
 
 // LoginWelcome 對應 LoginPacket.getLoginWelcome()（空 flags）。
 func LoginWelcome() []byte {
-	var w Writer
-	w.WriteU16(SendLoginWelcome)
+	var w codec.Writer
+	w.WriteU16(protocol.SendLoginWelcome)
 	w.WriteU8(0)
 	return w.Bytes()
 }
@@ -66,8 +69,8 @@ func ServerList(worldID int, worldName, eventMsg string, channelLoad map[int]int
 			break
 		}
 	}
-	var w Writer
-	w.WriteU16(SendServerList)
+	var w codec.Writer
+	w.WriteU16(protocol.SendServerList)
 	w.WriteU16(uint16(worldID))
 	if err := w.WriteMapleAsciiString(worldName); err != nil {
 		return nil, err
@@ -116,8 +119,8 @@ func ServerList(worldID int, worldName, eventMsg string, channelLoad map[int]int
 
 // CharNameResponse 對應 LoginPacket.charNameResponse（nameUsed=false 表示名稱可用）。
 func CharNameResponse(name string, nameUsed bool) ([]byte, error) {
-	var w Writer
-	w.WriteU16(SendCharNameResp)
+	var w codec.Writer
+	w.WriteU16(protocol.SendCharNameResp)
 	if err := w.WriteMapleAsciiString(name); err != nil {
 		return nil, err
 	}
@@ -131,8 +134,8 @@ func CharNameResponse(name string, nameUsed bool) ([]byte, error) {
 
 // EndOfServerList 對應 LoginPacket.getEndOfServerList()。
 func EndOfServerList() []byte {
-	var w Writer
-	w.WriteU16(SendServerList)
+	var w codec.Writer
+	w.WriteU16(protocol.SendServerList)
 	w.WriteU16(0xffff)
 	w.WriteU8(0)
 	return w.Bytes()
@@ -140,16 +143,16 @@ func EndOfServerList() []byte {
 
 // ServerStatus 對應 LoginPacket.getServerStatus(status)。
 func ServerStatus(status byte) []byte {
-	var w Writer
-	w.WriteU16(SendServerStatus)
+	var w codec.Writer
+	w.WriteU16(protocol.SendServerStatus)
 	w.WriteU8(status)
 	return w.Bytes()
 }
 
 // CharListEmpty 對應 LoginPacket.getCharList（0 隻角色、預設欄位）。
 func CharListEmpty(charslots int) []byte {
-	var w Writer
-	w.WriteU16(SendCharList)
+	var w codec.Writer
+	w.WriteU16(protocol.SendCharList)
 	w.WriteU8(0)
 	w.WriteU8(0)
 	w.WriteU8(3)
@@ -159,6 +162,6 @@ func CharListEmpty(charslots int) []byte {
 	w.WriteI32(0)
 	w.WriteI32(0)
 	w.WriteI32(0)
-	w.WriteReversedLong(fileTimeFromMillis(time.Now().UnixMilli()))
+	w.WriteReversedLong(codec.FileTimeFromMillis(time.Now().UnixMilli()))
 	return w.Bytes()
 }

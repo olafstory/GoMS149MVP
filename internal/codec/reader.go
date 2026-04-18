@@ -1,10 +1,9 @@
-package protocol
+package codec
 
 import (
 	"encoding/binary"
 	"fmt"
 	"io"
-	"strconv"
 
 	"golang.org/x/text/encoding/traditionalchinese"
 	"golang.org/x/text/transform"
@@ -19,10 +18,19 @@ type Reader struct {
 func NewReader(p []byte) *Reader { return &Reader{b: p} }
 
 func (r *Reader) ErrEOF(n string) error {
-	return fmt.Errorf("login: EOF while reading %s", n)
+	return fmt.Errorf("read: EOF while reading %s", n)
 }
 
 func (r *Reader) Remaining() int { return len(r.b) - r.i }
+
+// Skip 跳過 n 位元組；範圍不足時回 ErrEOF。
+func (r *Reader) Skip(n int) error {
+	if n < 0 || r.i+n > len(r.b) {
+		return r.ErrEOF(fmt.Sprintf("skip %d", n))
+	}
+	r.i += n
+	return nil
+}
 
 func (r *Reader) ReadU8() (byte, error) {
 	if r.i >= len(r.b) {
@@ -96,78 +104,4 @@ func (s *sliceReader) Read(p []byte) (int, error) {
 	n := copy(p, s.b)
 	s.b = s.b[n:]
 	return n, nil
-}
-
-// ParseLoginPassword 對應 LoginHandler.login 前段（略過 DB）。
-func ParseLoginPassword(payload []byte) (login, password string, err error) {
-	r := NewReader(payload)
-	if _, err = r.ReadU16(); err != nil { // opcode
-		return "", "", err
-	}
-	// MAC 6 bytes
-	for j := 0; j < 6; j++ {
-		if _, err = r.ReadU8(); err != nil {
-			return "", "", err
-		}
-	}
-	if r.Remaining() < 17 {
-		return "", "", r.ErrEOF("skip17")
-	}
-	r.i += 17
-	login, err = r.ReadMapleAsciiString()
-	if err != nil {
-		return "", "", err
-	}
-	password, err = r.ReadMapleAsciiString()
-	if err != nil {
-		return "", "", err
-	}
-	return login, password, nil
-}
-
-// ParseClientHello 對應 CLIENT_HELLO 註冊邏輯。
-func ParseClientHello(payload []byte) error {
-	r := NewReader(payload)
-	op, err := r.ReadU16()
-	if err != nil {
-		return err
-	}
-	if op != RecvClientHello {
-		return fmt.Errorf("expected CLIENT_HELLO opcode")
-	}
-	locale, err := r.ReadU8()
-	if err != nil {
-		return err
-	}
-	if locale != LocaleTW {
-		return fmt.Errorf("locale want %d got %d", LocaleTW, locale)
-	}
-	ver, err := r.ReadU16()
-	if err != nil {
-		return err
-	}
-	if int16(ver) != MapleVersion {
-		return fmt.Errorf("version want %d got %d", MapleVersion, ver)
-	}
-	patchShort, err := r.ReadU16()
-	if err != nil {
-		return err
-	}
-	want, err := strconv.Atoi(MaplePatch)
-	if err != nil {
-		return err
-	}
-	if int(patchShort) != want {
-		return fmt.Errorf("patch want %d got %d", want, patchShort)
-	}
-	return nil
-}
-
-// ParseCheckCharName 讀取創角前檢查名稱封包（opcode 後為 MapleAsciiString）。
-func ParseCheckCharName(payload []byte) (name string, err error) {
-	r := NewReader(payload)
-	if _, err = r.ReadU16(); err != nil {
-		return "", err
-	}
-	return r.ReadMapleAsciiString()
 }

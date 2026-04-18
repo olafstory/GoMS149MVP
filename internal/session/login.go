@@ -7,8 +7,11 @@ import (
 	"net"
 	"sync/atomic"
 
+	"olafgo/internal/codec"
 	"olafgo/internal/crypto"
 	"olafgo/internal/protocol"
+	"olafgo/internal/protocol/character"
+	"olafgo/internal/protocol/login"
 )
 
 var nextFakeCharID uint32 = 100000
@@ -27,14 +30,14 @@ func dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byt
 	op := binary.LittleEndian.Uint16(body[:2])
 	switch op {
 	case protocol.RecvClientHello:
-		if err := protocol.ParseClientHello(body); err != nil {
+		if err := login.ParseClientHello(body); err != nil {
 			return fmt.Errorf("CLIENT_HELLO: %w", err)
 		}
 		log.Printf("%s: CLIENT_HELLO ok", remote)
 		return nil
 
 	case protocol.RecvLoginAuth:
-		pkt, err := protocol.LoginAuth()
+		pkt, err := login.LoginAuth()
 		if err != nil {
 			return err
 		}
@@ -50,32 +53,32 @@ func dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byt
 		return nil
 
 	case protocol.RecvLoginPassword:
-		user, pass, err := protocol.ParseLoginPassword(body)
+		user, pass, err := login.ParseLoginPassword(body)
 		if err != nil {
 			return fmt.Errorf("LOGIN_PASSWORD: %w", err)
 		}
 		log.Printf("%s: LOGIN_PASSWORD user=%q (pass len=%d)", remote, user, len(pass))
 
-		auth, err := protocol.AuthSuccess(user, 1, 0, false)
+		auth, err := login.AuthSuccess(user, 1, 0, false)
 		if err != nil {
 			return err
 		}
 		if err := writeFramed(conn, send, auth); err != nil {
 			return err
 		}
-		welcome := protocol.LoginWelcome()
+		welcome := login.LoginWelcome()
 		if err := writeFramed(conn, send, welcome); err != nil {
 			return err
 		}
 		world := "Olaf"
-		slist, err := protocol.ServerList(0, world, "olafgo", map[int]int{1: 0})
+		slist, err := login.ServerList(0, world, "olafgo", map[int]int{1: 0})
 		if err != nil {
 			return err
 		}
 		if err := writeFramed(conn, send, slist); err != nil {
 			return err
 		}
-		end := protocol.EndOfServerList()
+		end := login.EndOfServerList()
 		if err := writeFramed(conn, send, end); err != nil {
 			return err
 		}
@@ -87,7 +90,7 @@ func dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byt
 		return nil
 
 	case protocol.RecvInvalidDecoding:
-		r := protocol.NewReader(body)
+		r := codec.NewReader(body)
 		if _, err := r.ReadU16(); err != nil {
 			return err
 		}
@@ -101,7 +104,7 @@ func dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byt
 
 	case protocol.RecvCharListReq:
 		// slea.readByte(); server; channel —略過驗證，回空角色表
-		cl := protocol.CharListEmpty(6)
+		cl := login.CharListEmpty(6)
 		if err := writeFramed(conn, send, cl); err != nil {
 			return err
 		}
@@ -109,12 +112,12 @@ func dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byt
 		return nil
 
 	case protocol.RecvCreateChar:
-		d, err := protocol.ParseCreateChar(body)
+		d, err := character.Parse(body)
 		if err != nil {
 			return fmt.Errorf("CREATE_CHAR: %w", err)
 		}
 		cid := int32(atomic.AddUint32(&nextFakeCharID, 1))
-		pkt, err := protocol.AddNewCharEntrySuccess(cid, d)
+		pkt, err := character.AddNewCharEntrySuccess(cid, d)
 		if err != nil {
 			return err
 		}
@@ -127,7 +130,7 @@ func dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byt
 		return nil
 
 	case protocol.RecvCharSelectNoPic:
-		r := protocol.NewReader(body)
+		r := codec.NewReader(body)
 		if _, err := r.ReadU16(); err != nil {
 			return err
 		}
@@ -144,7 +147,7 @@ func dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byt
 		}
 		ip := channelAdvertiseIP()
 		port := uint16(channelAdvertisePort())
-		sip := protocol.BuildServerIP(ip, port, charID)
+		sip := login.BuildServerIP(ip, port, charID)
 		if err := writeFramed(conn, send, sip); err != nil {
 			return err
 		}
@@ -152,12 +155,12 @@ func dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byt
 		return nil
 
 	case protocol.RecvCheckCharName:
-		name, err := protocol.ParseCheckCharName(body)
+		name, err := login.ParseCheckCharName(body)
 		if err != nil {
 			return fmt.Errorf("CHECK_CHAR_NAME: %w", err)
 		}
 		// 假伺服器：一律允許此名稱（與 CheckCharName 在可創角時 nameUsed=false 一致）
-		resp, err := protocol.CharNameResponse(name, false)
+		resp, err := login.CharNameResponse(name, false)
 		if err != nil {
 			return err
 		}
@@ -168,7 +171,7 @@ func dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byt
 		return nil
 
 	case protocol.RecvServerStatusQ:
-		st := protocol.ServerStatus(0)
+		st := login.ServerStatus(0)
 		if err := writeFramed(conn, send, st); err != nil {
 			return err
 		}
@@ -181,7 +184,7 @@ func dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byt
 		return nil
 
 	case protocol.RecvPlayerLoggedIn:
-		cid, _, err := protocol.ParsePlayerLoggedInBody(body)
+		cid, _, err := login.ParsePlayerLoggedInBody(body)
 		if err != nil {
 			return err
 		}

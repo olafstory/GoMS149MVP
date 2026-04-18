@@ -1,10 +1,15 @@
-package protocol
+package character
+
+import (
+	"olafgo/internal/codec"
+	"olafgo/internal/protocol"
+)
 
 // BuildSpawnPlayerSelf 對齊 CField.spawnPlayerMapobject（無 buff、無公會、無寵／戒指；足以上線站立）。
-func BuildSpawnPlayerSelf(charID int32, d *CreateCharData, posX, posY, foothold int16) ([]byte, error) {
+func BuildSpawnPlayerSelf(charID int32, d *Data, posX, posY, foothold int16) ([]byte, error) {
 	magic := randInt31()
-	var w Writer
-	w.WriteU16(SendSpawnPlayer)
+	var w codec.Writer
+	w.WriteU16(protocol.SendSpawnPlayer)
 	w.WriteI32(charID)
 	w.WriteU8(1) // level
 	if err := w.WriteMapleAsciiString(d.Name); err != nil {
@@ -67,7 +72,7 @@ func BuildSpawnPlayerSelf(charID int32, d *CreateCharData, posX, posY, foothold 
 
 	w.WriteI16(d.JobID)
 	w.WriteI16(d.Subcategory)
-	w.addCharLook(d)
+	writeCharLook(&w, d)
 
 	w.WriteI32(0)
 	w.WriteI32(0)
