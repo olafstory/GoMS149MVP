@@ -22,33 +22,10 @@ func dispatchChannel(remote string, conn net.Conn, send *crypto.MapleAESOFB, bod
 		return fmt.Errorf("short inner packet")
 	}
 	op := binary.LittleEndian.Uint16(body[:2])
+	if handled, err := handleCommonOpcode(op, remote, "[ch] ", conn, send, body); handled {
+		return err
+	}
 	switch op {
-	case protocol.RecvClientHello:
-		if err := login.ParseClientHello(body); err != nil {
-			return fmt.Errorf("CLIENT_HELLO: %w", err)
-		}
-		log.Printf("[ch] %s: CLIENT_HELLO ok", remote)
-		return nil
-
-	case protocol.RecvLoginAuth:
-		pkt, err := login.LoginAuth()
-		if err != nil {
-			return err
-		}
-		if err := writeFramed(conn, send, pkt); err != nil {
-			return err
-		}
-		log.Printf("[ch] %s: LOGIN_AUTH -> LOGIN_AUTH packet", remote)
-		return nil
-
-	case protocol.RecvClientStart:
-		log.Printf("[ch] %s: CLIENT_START (noop)", remote)
-		return nil
-
-	case protocol.RecvPong:
-		log.Printf("[ch] %s: PONG", remote)
-		return nil
-
 	case protocol.RecvPlayerLoggedIn:
 		cid, _, err := login.ParsePlayerLoggedInBody(body)
 		if err != nil {

@@ -7,51 +7,38 @@ import (
 	"net"
 	"sync/atomic"
 
-	"olafgo/internal/codec"
+	"olafgo/internal/config"
 	"olafgo/internal/crypto"
 	"olafgo/internal/protocol"
 	"olafgo/internal/protocol/character"
 	"olafgo/internal/protocol/login"
 )
 
-var nextFakeCharID uint32 = 100000
+var nextFakeCharID = config.FakeCharStartID
 
-var lastCreatedCharID atomic.Int32
+// loginDispatcher 為單一登入連線的 per-connection 狀態。
+type loginDispatcher struct {
+	// lastCreatedCharID 記錄本連線最近一次 CREATE_CHAR 取得的 cid，
+	// 用於 CHAR_SELECT_NO_PIC 時提示「選到的不是剛創的角色」。
+	// 只在此連線 goroutine 內讀寫，不需 atomic。
+	lastCreatedCharID int32
+}
 
 // HandleLoginConn 送 hello 後進入加密封包迴圈（無資料庫的假登入）。
 func HandleLoginConn(conn net.Conn, fixedIV bool) {
-	runPacketLoop(conn, fixedIV, "", dispatch)
+	d := &loginDispatcher{}
+	runPacketLoop(conn, fixedIV, "", d.dispatch)
 }
 
-func dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byte) error {
+func (d *loginDispatcher) dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byte) error {
 	if len(body) < 2 {
 		return fmt.Errorf("short inner packet")
 	}
 	op := binary.LittleEndian.Uint16(body[:2])
+	if handled, err := handleCommonOpcode(op, remote, "", conn, send, body); handled {
+		return err
+	}
 	switch op {
-	case protocol.RecvClientHello:
-		if err := login.ParseClientHello(body); err != nil {
-			return fmt.Errorf("CLIENT_HELLO: %w", err)
-		}
-		log.Printf("%s: CLIENT_HELLO ok", remote)
-		return nil
-
-	case protocol.RecvLoginAuth:
-		pkt, err := login.LoginAuth()
-		if err != nil {
-			return err
-		}
-		if err := writeFramed(conn, send, pkt); err != nil {
-			return err
-		}
-		log.Printf("%s: LOGIN_AUTH -> LOGIN_AUTH packet", remote)
-		return nil
-
-	case protocol.RecvClientStart:
-		// 149: PacketHandlerRegistrar CLIENT_START no-op
-		log.Printf("%s: CLIENT_START (noop)", remote)
-		return nil
-
 	case protocol.RecvLoginPassword:
 		user, pass, err := login.ParseLoginPassword(body)
 		if err != nil {
@@ -66,35 +53,24 @@ func dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byt
 		if err := writeFramed(conn, send, auth); err != nil {
 			return err
 		}
-		welcome := login.LoginWelcome()
-		if err := writeFramed(conn, send, welcome); err != nil {
+		if err := writeFramed(conn, send, login.LoginWelcome()); err != nil {
 			return err
 		}
-		world := "Olaf"
-		slist, err := login.ServerList(0, world, "olafgo", map[int]int{1: 0})
+		slist, err := login.ServerList(0, config.WorldName, config.WorldEventMsg, map[int]int{1: 0})
 		if err != nil {
 			return err
 		}
 		if err := writeFramed(conn, send, slist); err != nil {
 			return err
 		}
-		end := login.EndOfServerList()
-		if err := writeFramed(conn, send, end); err != nil {
+		if err := writeFramed(conn, send, login.EndOfServerList()); err != nil {
 			return err
 		}
 		log.Printf("%s: sent auth + serverlist", remote)
 		return nil
 
-	case protocol.RecvPong:
-		log.Printf("%s: PONG", remote)
-		return nil
-
 	case protocol.RecvInvalidDecoding:
-		r := codec.NewReader(body)
-		if _, err := r.ReadU16(); err != nil {
-			return err
-		}
-		msg, err := r.ReadMapleAsciiString()
+		msg, err := login.ParseInvalidDecoding(body)
 		if err != nil {
 			log.Printf("%s: INVALID_DECODING 0x22 (%d bytes, 字串略讀: %v)", remote, len(body), err)
 			return nil
@@ -104,42 +80,37 @@ func dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byt
 
 	case protocol.RecvCharListReq:
 		// slea.readByte(); server; channel —略過驗證，回空角色表
-		cl := login.CharListEmpty(6)
-		if err := writeFramed(conn, send, cl); err != nil {
+		if err := writeFramed(conn, send, login.CharListEmpty(6)); err != nil {
 			return err
 		}
 		log.Printf("%s: CHARLIST_REQUEST -> empty CHARLIST", remote)
 		return nil
 
 	case protocol.RecvCreateChar:
-		d, err := character.Parse(body)
+		c, err := character.Parse(body)
 		if err != nil {
 			return fmt.Errorf("CREATE_CHAR: %w", err)
 		}
 		cid := int32(atomic.AddUint32(&nextFakeCharID, 1))
-		pkt, err := character.AddNewCharEntrySuccess(cid, d)
+		pkt, err := character.AddNewCharEntrySuccess(cid, c)
 		if err != nil {
 			return err
 		}
 		if err := writeFramed(conn, send, pkt); err != nil {
 			return err
 		}
-		lastCreatedCharID.Store(cid)
-		RegisterStoredChar(cid, 1, d)
-		log.Printf("%s: CREATE_CHAR %q -> ADD_NEW_CHAR_ENTRY cid=%d job=%d", remote, d.Name, cid, d.JobID)
+		d.lastCreatedCharID = cid
+		RegisterStoredChar(cid, 1, c)
+		log.Printf("%s: CREATE_CHAR %q -> ADD_NEW_CHAR_ENTRY cid=%d job=%d", remote, c.Name, cid, c.JobID)
 		return nil
 
 	case protocol.RecvCharSelectNoPic:
-		r := codec.NewReader(body)
-		if _, err := r.ReadU16(); err != nil {
-			return err
-		}
-		charID, err := r.ReadI32()
+		charID, err := login.ParseCharSelectNoPic(body)
 		if err != nil {
 			return err
 		}
-		if last := lastCreatedCharID.Load(); last != 0 && charID != last {
-			log.Printf("%s: CHAR_SELECT_NO_PIC cid=%d (與本連線最後創角 %d 不同)", remote, charID, last)
+		if d.lastCreatedCharID != 0 && charID != d.lastCreatedCharID {
+			log.Printf("%s: CHAR_SELECT_NO_PIC cid=%d (與本連線最後創角 %d 不同)", remote, charID, d.lastCreatedCharID)
 		}
 		if _, ok := LookupStoredChar(charID); !ok {
 			log.Printf("%s: CHAR_SELECT_NO_PIC cid=%d 無 registry（請先創角）；不送 SERVER_IP", remote, charID)
@@ -147,8 +118,7 @@ func dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byt
 		}
 		ip := channelAdvertiseIP()
 		port := uint16(channelAdvertisePort())
-		sip := login.BuildServerIP(ip, port, charID)
-		if err := writeFramed(conn, send, sip); err != nil {
+		if err := writeFramed(conn, send, login.BuildServerIP(ip, port, charID)); err != nil {
 			return err
 		}
 		log.Printf("%s: CHAR_SELECT_NO_PIC cid=%d -> SERVER_IP %d.%d.%d.%d:%d", remote, charID, ip[0], ip[1], ip[2], ip[3], port)
@@ -171,8 +141,7 @@ func dispatch(remote string, conn net.Conn, send *crypto.MapleAESOFB, body []byt
 		return nil
 
 	case protocol.RecvServerStatusQ:
-		st := login.ServerStatus(0)
-		if err := writeFramed(conn, send, st); err != nil {
+		if err := writeFramed(conn, send, login.ServerStatus(0)); err != nil {
 			return err
 		}
 		log.Printf("%s: recv 0x0040 -> SERVERSTATUS(0)", remote)

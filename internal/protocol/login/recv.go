@@ -103,3 +103,21 @@ func ParsePlayerLoggedInBody(payload []byte) (charID int32, mac6 []byte, err err
 	}
 	return charID, mac6, nil
 }
+
+// ParseCharSelectNoPic 讀取 CHAR_SELECT_NO_PIC 的 charID（opcode 後第一個 int32）。
+func ParseCharSelectNoPic(payload []byte) (charID int32, err error) {
+	r := codec.NewReader(payload)
+	if _, err = r.ReadU16(); err != nil {
+		return 0, err
+	}
+	return r.ReadI32()
+}
+
+// ParseInvalidDecoding 讀取 0x22 探測封包內層字串（可能為空或不合法 Big5，上層自行決定是否記錄）。
+func ParseInvalidDecoding(payload []byte) (string, error) {
+	r := codec.NewReader(payload)
+	if _, err := r.ReadU16(); err != nil {
+		return "", err
+	}
+	return r.ReadMapleAsciiString()
+}
