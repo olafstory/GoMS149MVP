@@ -6,9 +6,8 @@ import (
 	"olafgo/internal/codec"
 )
 
-// BuildHello 產生 LoginPacket.getHello 內層封包（不含 Netty encoder 可能加上的 AES 外殼）。
+// BuildHello 
 func BuildHello(version int16, patch string, ivRecv, ivSend [4]byte) ([]byte, error) {
-	// Java: writeShort(13 + ServerConstants.MAPLE_PATCH.length()) — String.length()（字元數）
 	first := int16(13 + utf8.RuneCountInString(patch))
 	var w codec.Writer
 	w.WriteI16(first)

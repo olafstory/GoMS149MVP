@@ -29,7 +29,7 @@ func (w *Writer) WriteI16(v int16) { _ = binary.Write(&w.b, binary.LittleEndian,
 func (w *Writer) WriteI32(v int32) { _ = binary.Write(&w.b, binary.LittleEndian, v) }
 func (w *Writer) WriteI64(v int64) { _ = binary.Write(&w.b, binary.LittleEndian, v) }
 
-// WriteFixedASCII15 對齊 MaplePacketLittleEndianWriter.writeAsciiString(s, 15)（addCharStats 角色名）。
+// WriteFixedASCII15 
 func (w *Writer) WriteFixedASCII15(name string) {
 	b := []byte(name)
 	if len(b) > 15 {
@@ -41,7 +41,7 @@ func (w *Writer) WriteFixedASCII15(name string) {
 	}
 }
 
-// WriteMapleAsciiStringASCII 對齊 writeMapleAsciiString（長度前綴 + US-ASCII 內容，用於裝備 owner 等）。
+// WriteMapleAsciiStringASCII 
 func (w *Writer) WriteMapleAsciiStringASCII(s string) {
 	w.WriteU16(uint16(len(s)))
 	_, _ = w.b.Write([]byte(s))
@@ -57,7 +57,6 @@ func (w *Writer) WriteMapleAsciiString(s string) error {
 	return err
 }
 
-// WriteReversedLong 對應 MaplePacketLittleEndianWriter.writeReversedLong(long)。
 // 簽章採 int64 與 Java 一致，傳負值（如 -2 代表 none part-time）不需呼叫端先轉 uint64。
 func (w *Writer) WriteReversedLong(v int64) {
 	u := uint64(v)

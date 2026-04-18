@@ -84,7 +84,7 @@ func ParseCheckCharName(payload []byte) (name string, err error) {
 	return r.ReadMapleAsciiString()
 }
 
-// ParsePlayerLoggedInBody 對齊 InterServerHandler.Loggedin：readInt + readMacAddress(6)。
+// ParsePlayerLoggedInBody 
 func ParsePlayerLoggedInBody(payload []byte) (charID int32, mac6 []byte, err error) {
 	if len(payload) < 2+4+6 {
 		return 0, nil, fmt.Errorf("PLAYER_LOGGEDIN: 過短")

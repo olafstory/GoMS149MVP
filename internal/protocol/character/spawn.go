@@ -5,7 +5,7 @@ import (
 	"olafgo/internal/protocol"
 )
 
-// BuildSpawnPlayerSelf 對齊 CField.spawnPlayerMapobject（無 buff、無公會、無寵／戒指；足以上線站立）。
+// BuildSpawnPlayerSelf（無 buff、無公會、無寵／戒指；足以上線站立）。
 func BuildSpawnPlayerSelf(charID int32, d *Data, posX, posY, foothold int16) ([]byte, error) {
 	magic := randInt31()
 	var w codec.Writer
@@ -34,7 +34,7 @@ func BuildSpawnPlayerSelf(charID int32, d *Data, posX, posY, foothold int16) ([]
 	// buff value list empty
 	w.WriteI32(-1)
 
-	// dummy buff blocks（對齊 149 CField.java:2550-2595）
+	// dummy buff blocks
 	w.WriteI32(0)
 	w.WriteI64(0)
 	w.WriteU8(1)

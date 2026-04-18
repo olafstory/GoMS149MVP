@@ -5,7 +5,7 @@ import (
 	"olafgo/internal/protocol"
 )
 
-// BuildServerIP 對齊 CField.getServerIP（內層明文，不含 AES 外框）。
+// BuildServerIP （內層明文，不含 AES 外框）。
 // 為 CHAR_SELECT_NO_PIC 的回應，語意屬登入流程故放 login 子 package。
 func BuildServerIP(ip4 [4]byte, port uint16, charID int32) []byte {
 	var w codec.Writer

@@ -15,7 +15,7 @@ func writeItemPositionEquipped(w *codec.Writer, equipSlotNeg int8) {
 	w.WriteI16(pos)
 }
 
-// writeItemInfoEquipMVP 對齊 PacketHelper.addItemInfo（Equip、無 uniqueId、過期用 MAX_TIME）。
+// writeItemInfoEquipMVP （Equip、無 uniqueId、過期用 MAX_TIME）。
 func writeItemInfoEquipMVP(w *codec.Writer, itemID int32) {
 	w.WriteU8(1) // equip type
 	w.WriteI32(itemID)
@@ -117,7 +117,6 @@ func writeInventoryInfoMVP(w *codec.Writer, charID int32, d *Data) {
 }
 
 func writeSkillInfoEmpty(w *codec.Writer) {
-	// 對齊 PacketHelper.addSkillInfo(mplew, chr, false)：空技能為
 	// write(0) + writeShort(0)×3 區塊（每區塊 count + writeShort(0) 結尾）共 6 個 short，勿多寫。
 	w.WriteU8(0) // not useOld
 	w.WriteU16(0)
@@ -247,7 +246,7 @@ func writeCharacterInfoMVP(w *codec.Writer, charID, accID int32, d *Data) {
 	writeRedLeafMVP(w, accID, charID)
 }
 
-// BuildWarpToMapCharInfo 對齊 CField.getCharInfo（首次進頻道 WARP_TO_MAP 0xD5）。
+// BuildWarpToMapCharInfo （首次進頻道 WARP_TO_MAP 0xD5）。
 // channel1Based 為頻道編號（1..N），內層寫入 channel-1。
 func BuildWarpToMapCharInfo(channel1Based int, charID, accID int32, d *Data) ([]byte, error) {
 	if channel1Based < 1 {
@@ -270,7 +269,6 @@ func BuildWarpToMapCharInfo(channel1Based int, charID, accID int32, d *Data) ([]
 	for i := 0; i < 16; i++ {
 		w.WriteU8(0)
 	}
-	// 149 CField.getCharInfo：writeLong(PacketHelper.getTime(ms)) — 標準小端 int64，非 LoginPacket 的 writeReversedLong。
 	w.WriteI64(codec.PacketHelperGetTime(time.Now().UnixMilli()))
 	w.WriteI32(100)
 	w.WriteU8(0)

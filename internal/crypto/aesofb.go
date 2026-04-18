@@ -6,7 +6,7 @@ import (
 	"encoding/binary"
 )
 
-// Maple 149 與 149/src/common/crypto/MapleAESOFB.java 對齊（AES-256 ECB + PKCS5 填充後取首 16 bytes 作 keystream）。
+// Maple 149 （AES-256 ECB + PKCS5 填充後取首 16 bytes 作 keystream）。
 var mapleAESKey = []byte{
 	0x13, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0xb4, 0x00, 0x00, 0x00,
 	0x1b, 0x00, 0x00, 0x00, 0x0f, 0x00, 0x00, 0x00, 0x33, 0x00, 0x00, 0x00, 0x52, 0x00, 0x00, 0x00,
@@ -85,7 +85,7 @@ func swapShort(v int16) uint16 {
 	return ((u >> 8) & 0xff) | ((u << 8) & 0xff00)
 }
 
-// MapleAESOFB 伺服器端加解密（與 client.MapleClient 的 send / receive 實例一致）。
+// MapleAESOFB 伺服器端加解密
 type MapleAESOFB struct {
 	iv            [4]byte
 	mapleSwapped  uint16
@@ -187,7 +187,6 @@ func PacketLength(packetHeader uint32) int {
 }
 
 // EncodeFramed 回傳 4 byte header + 加密後 payload（會修改 sendCipher 狀態）。
-// 順序與 MaplePacketEncoder 一致：先依「加密前長度」算 header，再 crypt payload。
 func EncodeFramed(send *MapleAESOFB, payload []byte) []byte {
 	hdr := send.GetPacketHeader(len(payload))
 	body := make([]byte, len(payload))
