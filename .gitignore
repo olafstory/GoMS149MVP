@@ -1,0 +1,17 @@
+# 建置產物
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+__debug_bin
+
+# Go
+vendor/
+
+# IDE / OS
+.idea/
+.vscode/
+Thumbs.db
+Desktop.ini
