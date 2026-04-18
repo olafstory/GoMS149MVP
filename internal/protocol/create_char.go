@@ -27,35 +27,34 @@ type CreateCharData struct {
 	MapID        int32
 }
 
-func jobTypeMeta(t int32) (jobID int16, mapID int32, res, mer, dem, pha bool, ok bool) {
-	switch t {
-	case 0:
-		return 3000, 931000000, true, false, false, false, true
-	case 1:
-		return 0, 100000000, false, false, false, false, true
-	case 2:
-		return 1000, 130030000, false, false, false, false, true
-	case 3:
-		return 2000, 914000000, false, false, false, false, true
-	case 4:
-		return 2001, 900010000, false, false, false, false, true
-	case 5:
-		return 2002, 910150000, false, true, false, false, true
-	case 6:
-		return 3001, 931050310, false, false, true, false, true
-	case 7:
-		return 2003, 915000000, false, false, false, true, true
-	case 8:
-		return 0, 103050900, false, false, false, false, true
-	case 9:
-		return 5000, 913070000, false, false, false, false, true
-	case 10:
-		return 0, 743020100, false, false, false, false, true
-	case 13:
-		return 0, 3000600, false, false, false, false, true
-	default:
-		return 0, 0, false, false, false, false, false
-	}
+// JobMeta 對應 CREATE_CHAR job_type → (起始職業, 起始地圖, 解析分支旗標)。
+type JobMeta struct {
+	JobID      int16
+	MapID      int32
+	Resistance bool
+	Mercedes   bool
+	Demon      bool
+	Phantom    bool
+}
+
+var jobMetaByType = map[int32]JobMeta{
+	0:  {JobID: 3000, MapID: 931000000, Resistance: true},
+	1:  {JobID: 0, MapID: 100000000},
+	2:  {JobID: 1000, MapID: 130030000},
+	3:  {JobID: 2000, MapID: 914000000},
+	4:  {JobID: 2001, MapID: 900010000},
+	5:  {JobID: 2002, MapID: 910150000, Mercedes: true},
+	6:  {JobID: 3001, MapID: 931050310, Demon: true},
+	7:  {JobID: 2003, MapID: 915000000, Phantom: true},
+	8:  {JobID: 0, MapID: 103050900},
+	9:  {JobID: 5000, MapID: 913070000},
+	10: {JobID: 0, MapID: 743020100},
+	13: {JobID: 0, MapID: 3000600},
+}
+
+func jobTypeMeta(t int32) (JobMeta, bool) {
+	m, ok := jobMetaByType[t]
+	return m, ok
 }
 
 func isSeparatedSP(job int16) bool {
@@ -88,7 +87,7 @@ func ParseCreateChar(payload []byte) (*CreateCharData, error) {
 	if err != nil {
 		return nil, err
 	}
-	jobID, mapID, res, mer, dem, pha, ok := jobTypeMeta(jt)
+	meta, ok := jobTypeMeta(jt)
 	if !ok {
 		return nil, fmt.Errorf("create_char: 不支援的 job_type %d", jt)
 	}
@@ -116,7 +115,7 @@ func ParseCreateChar(payload []byte) (*CreateCharData, error) {
 		return nil, err
 	}
 	var demonMark int32
-	if dem {
+	if meta.Demon {
 		demonMark, err = r.ReadI32()
 		if err != nil {
 			return nil, err
@@ -127,14 +126,14 @@ func ParseCreateChar(payload []byte) (*CreateCharData, error) {
 		return nil, err
 	}
 	var bottom int32
-	if !(res || mer || dem || pha) {
+	if !(meta.Resistance || meta.Mercedes || meta.Demon || meta.Phantom) {
 		bottom, err = r.ReadI32()
 		if err != nil {
 			return nil, err
 		}
 	}
 	var cape int32
-	if pha {
+	if meta.Phantom {
 		cape, err = r.ReadI32()
 		if err != nil {
 			return nil, err
@@ -149,20 +148,20 @@ func ParseCreateChar(payload []byte) (*CreateCharData, error) {
 		return nil, err
 	}
 	var shield int32
-	if dem {
+	if meta.Demon {
 		shield, err = r.ReadI32()
 		if err != nil {
 			return nil, err
 		}
-	} else if mer {
+	} else if meta.Mercedes {
 		shield = 1352000
 	}
 	return &CreateCharData{
 		Name: name, JobType: jt, Subcategory: sub, Gender: gender, SkinColor: skin,
 		Face: face, Hair: hair, DemonMark: demonMark, Top: top, Bottom: bottom,
 		Cape: cape, Shoes: shoes, Weapon: weapon, Shield: shield,
-		Resistance: res, Mercedes: mer, Demon: dem, Phantom: pha,
-		JobID: jobID, MapID: mapID,
+		Resistance: meta.Resistance, Mercedes: meta.Mercedes, Demon: meta.Demon, Phantom: meta.Phantom,
+		JobID: meta.JobID, MapID: meta.MapID,
 	}, nil
 }
 
