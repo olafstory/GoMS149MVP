@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 )
 
-// randInt31 產 0..2^31-1 非負亂數，對齊 Java CRand 的 dummy connectData / buff magic。
+// randInt31 產 0..2^31-1 非負亂數
 func randInt31() int32 {
 	var b [4]byte
 	_, _ = rand.Read(b[:])
